@@ -86,6 +86,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,7 +103,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -157,6 +157,7 @@ import com.music.vivi.constants.MiniPlayerBottomSpacing
 import com.music.vivi.constants.MiniPlayerHeight
 import com.music.vivi.constants.NavigationBarAnimationSpec
 import com.music.vivi.constants.NavigationBarHeight
+import com.music.vivi.constants.NavigationRailWidth
 import com.music.vivi.vivimusic.updater.checkForUpdate
 import com.music.vivi.vivimusic.updater.getAutoUpdateCheckSetting
 import com.music.vivi.vivimusic.updater.isNewerVersion
@@ -191,6 +192,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import com.music.vivi.constants.StopMusicOnTaskClearKey
 import com.music.vivi.constants.UseNewMiniPlayerDesignKey
 import com.music.vivi.constants.UseAppleMiniPlayerKey
+import com.music.vivi.constants.MiniPlayerInRailKey
 import com.music.vivi.db.MusicDatabase
 import com.music.vivi.db.entities.SearchHistory
 import com.music.vivi.extensions.toEnum
@@ -202,6 +204,7 @@ import com.music.vivi.playback.PlayerConnection
 import com.music.vivi.playback.queues.YouTubeQueue
 import com.music.vivi.ui.component.AppNavigationBar
 import com.music.vivi.ui.component.AppNavigationRail
+import com.music.vivi.ui.player.RailMiniPlayer
 import com.music.vivi.ui.component.BottomSheetMenu
 import com.music.vivi.ui.component.BottomSheetPage
 import com.music.vivi.ui.component.LocalBottomSheetPageState
@@ -219,8 +222,10 @@ import com.music.vivi.ui.theme.ColorSaver
 import com.music.vivi.ui.theme.DefaultThemeColor
 import com.music.vivi.ui.theme.vivimusicTheme
 import com.music.vivi.ui.theme.extractThemeColor
+import com.music.vivi.ui.utils.LocalAdaptiveLayout
 import com.music.vivi.ui.utils.appBarScrollBehavior
 import com.music.vivi.ui.utils.resetHeightOffset
+import com.music.vivi.ui.utils.rememberAdaptiveLayout
 import com.music.vivi.utils.SyncUtils
 import com.music.vivi.utils.dataStore
 import com.music.vivi.utils.get
@@ -726,7 +731,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 val focusManager = LocalFocusManager.current
                 val density = LocalDensity.current
-                val configuration = LocalWindowInfo.current
+                val adaptiveLayout = rememberAdaptiveLayout()
                 val cutoutInsets = WindowInsets.displayCutout
                 val windowsInsets = WindowInsets.systemBars
                 val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
@@ -759,6 +764,7 @@ class MainActivity : ComponentActivity() {
                 val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
                 val (useAppleMiniPlayer) = rememberPreference(UseAppleMiniPlayerKey, defaultValue = false)
+                val (miniPlayerInRailPref) = rememberPreference(MiniPlayerInRailKey, defaultValue = true)
                 val defaultOpenTab = remember {
                     dataStore[DefaultOpenTabKey].toEnum(defaultValue = NavigationTab.HOME)
                 }
@@ -817,11 +823,10 @@ class MainActivity : ComponentActivity() {
                         currentRoute!!.startsWith("search/")
                 }
 
-                val isLandscape = configuration.containerDpSize.width > configuration.containerDpSize.height
-
-                val showRail = isLandscape && !inSearchScreen
-                val navHazeState = if ((frostedNavBar && !isLandscape) || frostedMiniPlayer) rememberHazeState() else null
-                val barsHazeState = if (frostedNavBar && !isLandscape) navHazeState else null
+                val showRail = adaptiveLayout.useNavRail
+                val miniPlayerInRail = showRail && adaptiveLayout.miniPlayerInRail && miniPlayerInRailPref
+                val navHazeState = if ((frostedNavBar && !showRail) || frostedMiniPlayer) rememberHazeState() else null
+                val barsHazeState = if (frostedNavBar && !showRail) navHazeState else null
 
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
@@ -841,15 +846,19 @@ class MainActivity : ComponentActivity() {
                     label = "snackbarHeight"
                 )
 
+                // When the mini player lives in the rail, the collapsed sheet is hidden.
                 val playerBottomSheetState = rememberBottomSheetState(
                     dismissedBound = 0.dp,
-                    collapsedBound = bottomInset +
+                    collapsedBound = if (miniPlayerInRail) 0.dp else bottomInset +
                         (if (!showRail && shouldShowNavigationBar) navPadding else 0.dp) +
                         extraSnackbarHeight +
                         (if (useNewMiniPlayerDesign || useAppleMiniPlayer) MiniPlayerBottomSpacing else 0.dp) +
                         MiniPlayerHeight,
                     expandedBound = maxHeight,
                 )
+                val playerSheetWidth = maxWidth
+                val playerPositionState = remember { mutableLongStateOf(0L) }
+                val playerDurationState = remember { mutableLongStateOf(0L) }
 
                 val miniPlayerBottomGap =
                     if (!playerBottomSheetState.isDismissed && (useNewMiniPlayerDesign || useAppleMiniPlayer)) {
@@ -1050,6 +1059,7 @@ class MainActivity : ComponentActivity() {
                     LocalListenTogetherManager provides listenTogetherManager,
                     LocalSnackbarHostState provides snackbarHostState,
                     LocalNavHazeState provides navHazeState,
+                    LocalAdaptiveLayout provides adaptiveLayout,
                 ) {
                     Scaffold(
                         containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
@@ -1172,7 +1182,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             blurModifier.windowInsetsPadding(
                                                 if (showRail) {
-                                                    WindowInsets(left = NavigationBarHeight)
+                                                    WindowInsets(left = NavigationRailWidth)
                                                         .add(cutoutInsets.only(WindowInsetsSides.Start))
                                                 } else {
                                                     cutoutInsets.only(WindowInsetsSides.Start + WindowInsetsSides.End)
@@ -1248,7 +1258,9 @@ class MainActivity : ComponentActivity() {
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,
-                                        pureBlack = pureBlack
+                                        pureBlack = pureBlack,
+                                        positionState = playerPositionState,
+                                        durationState = playerDurationState,
                                     )
 
                                     val snackbarBottomPadding = remember(bottomInset, shouldShowNavigationBar, slimNav) {
@@ -1350,7 +1362,10 @@ class MainActivity : ComponentActivity() {
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,
-                                        pureBlack = pureBlack
+                                        pureBlack = pureBlack,
+                                        positionState = playerPositionState,
+                                        durationState = playerDurationState,
+                                        slideFromStart = miniPlayerInRail,
                                     )
                                 }
 
@@ -1411,7 +1426,18 @@ class MainActivity : ComponentActivity() {
                                     onItemClick = onRailItemClick,
                                     pureBlack = pureBlack,
                                     slimNav = slimNav,
-                                    onSearchLongClick = onRailSearchLongClick
+                                    onSearchLongClick = onRailSearchLongClick,
+                                    footer = {
+                                        if (miniPlayerInRail) {
+                                            RailMiniPlayer(
+                                                positionState = playerPositionState,
+                                                durationState = playerDurationState,
+                                                sheetState = playerBottomSheetState,
+                                                sheetWidth = playerSheetWidth,
+                                                onClick = playerBottomSheetState::expandSoft,
+                                            )
+                                        }
+                                    },
                                 )
                             }
                             Box(Modifier.weight(1f).let { if (navHazeState != null) it.hazeSource(navHazeState) else it }) {

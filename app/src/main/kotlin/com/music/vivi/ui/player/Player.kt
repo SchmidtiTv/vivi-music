@@ -9,7 +9,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.view.WindowManager
 import android.widget.Toast
 import android.content.BroadcastReceiver
@@ -142,6 +141,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -274,6 +274,7 @@ import com.music.vivi.ui.menu.OldPlayerMenu
 import com.music.vivi.ui.screens.settings.DarkMode
 import com.music.vivi.ui.theme.PlayerColorExtractor
 import com.music.vivi.ui.theme.PlayerSliderColors
+import com.music.vivi.ui.utils.LocalAdaptiveLayout
 import com.music.vivi.ui.utils.ShowMediaInfo
 import com.music.vivi.ui.utils.isLetterboxedYtThumbnail
 import com.music.vivi.ui.utils.ShowOffsetDialog
@@ -335,6 +336,9 @@ fun BottomSheetPlayer(
     navController: NavController,
     modifier: Modifier = Modifier,
     pureBlack: Boolean,
+    positionState: MutableLongState = remember { mutableLongStateOf(0L) },
+    durationState: MutableLongState = remember { mutableLongStateOf(0L) },
+    slideFromStart: Boolean = false,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -500,9 +504,6 @@ fun BottomSheetPlayer(
 
     // Use State objects for position/duration to pass to MiniPlayer without causing recomposition
     // These states persist across playback state changes to ensure continuous progress updates
-    val positionState = remember { mutableLongStateOf(0L) }
-    val durationState = remember { mutableLongStateOf(0L) }
-    
     // Convenience accessors for local use
     var position by positionState
     var duration by durationState
@@ -1088,9 +1089,17 @@ fun BottomSheetPlayer(
 
     val backgroundAlpha = state.progress.coerceIn(0f, 1f)
 
+    // Pull-down-to-collapse is vertical only, so it's off when the sheet slides in from the side.
+    val sheetNestedScroll = if (slideFromStart) {
+        Modifier
+    } else {
+        Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection)
+    }
+
     BottomSheet(
         state = state,
         modifier = modifier,
+        slideFromStart = slideFromStart,
         background = {
             Box(
                 modifier = Modifier
@@ -2826,7 +2835,7 @@ fun BottomSheetPlayer(
                                     }
                                 }
         }
-        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val isLandscape = LocalAdaptiveLayout.current.playerSideBySide
         val isOldPlayerPortrait = !useNewPlayerDesign && !isLandscape
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val bottomActionSpacer = if (screenHeight < 720.dp) 16.dp else if (screenHeight < 800.dp) 24.dp else 36.dp
@@ -2915,8 +2924,8 @@ fun BottomSheetPlayer(
         }
     }
 
-        when (LocalConfiguration.current.orientation) {
-            Configuration.ORIENTATION_LANDSCAPE -> {
+        when (LocalAdaptiveLayout.current.playerSideBySide) {
+            true -> {
                 // Calculate vertical padding like OuterTune
                 val density = LocalDensity.current
                 val verticalPadding = max(
@@ -2958,7 +2967,7 @@ fun BottomSheetPlayer(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp)
-                                .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                                .then(sheetNestedScroll)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -3166,7 +3175,7 @@ fun BottomSheetPlayer(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                                        .then(sheetNestedScroll)
                                 ) {
                                     InlineLyricsView(
                                         mediaMetadata = mediaMetadata,
@@ -3221,7 +3230,7 @@ fun BottomSheetPlayer(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                                        .then(sheetNestedScroll)
                                 ) {
                                     InlineQueueView(
                                         playerConnection = playerConnection,

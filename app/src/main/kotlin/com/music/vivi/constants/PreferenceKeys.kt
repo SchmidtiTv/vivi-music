@@ -82,6 +82,7 @@ val UseExpressiveAlbumDesignKey = booleanPreferencesKey("useExpressiveAlbumDesig
 val ExpressiveSongAlbumImageKey = booleanPreferencesKey("expressiveSongAlbumImage")
 val UseNewMiniPlayerDesignKey = booleanPreferencesKey("useNewMiniPlayerDesign")
 val UseAppleMiniPlayerKey = booleanPreferencesKey("useAppleMiniPlayer")
+val MiniPlayerInRailKey = booleanPreferencesKey("miniPlayerInRail")
 val HidePlayerThumbnailKey = booleanPreferencesKey("hidePlayerThumbnail")
 val HidePlayerStatusBarKey = booleanPreferencesKey("hidePlayerStatusBar")
 val ShowPlayerThumbnailShadowKey = booleanPreferencesKey("showPlayerThumbnailShadow")
