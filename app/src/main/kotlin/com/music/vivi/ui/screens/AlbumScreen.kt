@@ -259,7 +259,6 @@ fun AlbumScreen(
 
     val twoPane = LocalAdaptiveLayout.current.twoPaneDetails
 
-    // Cover, title, info and buttons: the first list item on phones, a side pane on tablets.
     val header: @Composable (albumWithSongs: AlbumWithSongs, pane: Boolean) -> Unit = { albumWithSongs, pane ->
         val systemBarsTopPadding = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
         val density = LocalDensity.current
@@ -754,7 +753,7 @@ fun AlbumScreen(
         }
     }
 
-    Row(modifier = Modifier.fillMaxSize()) {
+    Row(modifier = Modifier.fillMaxSize().hazeSource(topBarHazeState)) {
     val paneAlbum = albumWithSongs
     if (twoPane && paneAlbum != null && paneAlbum.songs.isNotEmpty()) {
         Column(
@@ -770,7 +769,7 @@ fun AlbumScreen(
     LazyColumn(
         state = lazyListState,
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-        modifier = Modifier.weight(1f).hazeSource(topBarHazeState),
+        modifier = Modifier.weight(1f),
     ) {
         val albumWithSongs = albumWithSongs
         if (albumWithSongs != null && albumWithSongs.songs.isNotEmpty()) {
