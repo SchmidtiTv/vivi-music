@@ -822,7 +822,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val showRail = adaptiveLayout.useNavRail
-                val miniPlayerInRail = showRail && adaptiveLayout.miniPlayerInRail && miniPlayerInRailPref
+                val railHiddenOnRoute = currentRoute == "wrapped" || currentRoute == "update"
+                val miniPlayerInRail = showRail && !railHiddenOnRoute &&
+                    adaptiveLayout.miniPlayerInRail && miniPlayerInRailPref
                 val navHazeState = if ((frostedNavBar && !showRail) || frostedMiniPlayer) rememberHazeState() else null
                 val barsHazeState = if (frostedNavBar && !showRail) navHazeState else null
 
@@ -1417,7 +1419,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
-                            if (showRail && currentRoute != "wrapped" && currentRoute != "update") {
+                            if (showRail && !railHiddenOnRoute) {
                                 AppNavigationRail(
                                     navigationItems = navigationItems,
                                     currentRoute = currentRoute,
@@ -1425,6 +1427,7 @@ class MainActivity : ComponentActivity() {
                                     pureBlack = pureBlack,
                                     slimNav = slimNav,
                                     onSearchLongClick = onRailSearchLongClick,
+                                    floating = floatingNav,
                                     footer = {
                                         if (miniPlayerInRail) {
                                             RailMiniPlayer(
