@@ -190,8 +190,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.music.vivi.constants.StopMusicOnTaskClearKey
-import com.music.vivi.constants.UseNewMiniPlayerDesignKey
-import com.music.vivi.constants.UseAppleMiniPlayerKey
 import com.music.vivi.constants.MiniPlayerInRailKey
 import com.music.vivi.db.MusicDatabase
 import com.music.vivi.db.entities.SearchHistory
@@ -213,6 +211,7 @@ import com.music.vivi.ui.component.rememberBottomSheetState
 import com.music.vivi.ui.component.shimmer.ShimmerTheme
 import com.music.vivi.ui.menu.YouTubeSongMenu
 import com.music.vivi.ui.player.BottomSheetPlayer
+import com.music.vivi.ui.player.mini.rememberMiniPlayerTheme
 import com.music.vivi.ui.screens.Screens
 import com.music.vivi.ui.screens.SettingsDropdownMenu
 import com.music.vivi.ui.screens.navigationBuilder
@@ -762,8 +761,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val (frostedNavBar) = rememberPreference(FrostedBarsKey, defaultValue = true)
                 val (frostedMiniPlayer) = rememberPreference(FrostedMiniPlayerKey, defaultValue = false)
-                val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
-                val (useAppleMiniPlayer) = rememberPreference(UseAppleMiniPlayerKey, defaultValue = false)
+                val miniPlayerTheme = rememberMiniPlayerTheme().value
                 val (miniPlayerInRailPref) = rememberPreference(MiniPlayerInRailKey, defaultValue = true)
                 val defaultOpenTab = remember {
                     dataStore[DefaultOpenTabKey].toEnum(defaultValue = NavigationTab.HOME)
@@ -852,7 +850,7 @@ class MainActivity : ComponentActivity() {
                     collapsedBound = if (miniPlayerInRail) 0.dp else bottomInset +
                         (if (!showRail && shouldShowNavigationBar) navPadding else 0.dp) +
                         extraSnackbarHeight +
-                        (if (useNewMiniPlayerDesign || useAppleMiniPlayer) MiniPlayerBottomSpacing else 0.dp) +
+                        (if (miniPlayerTheme.floating) MiniPlayerBottomSpacing else 0.dp) +
                         MiniPlayerHeight,
                     expandedBound = maxHeight,
                 )
@@ -861,7 +859,7 @@ class MainActivity : ComponentActivity() {
                 val playerDurationState = remember { mutableLongStateOf(0L) }
 
                 val miniPlayerBottomGap =
-                    if (!playerBottomSheetState.isDismissed && (useNewMiniPlayerDesign || useAppleMiniPlayer)) {
+                    if (!playerBottomSheetState.isDismissed && miniPlayerTheme.floating) {
                         MiniPlayerBottomSpacing
                     } else {
                         0.dp
@@ -1230,7 +1228,7 @@ class MainActivity : ComponentActivity() {
 
                             if (!showRail && currentRoute != "wrapped" && currentRoute != "update" && currentRoute != "listen_together/chat") {
                                 Box {
-                                    if (floatingNav || useNewMiniPlayerDesign || useAppleMiniPlayer) {
+                                    if (floatingNav || miniPlayerTheme.floating) {
                                         val scrimSurface = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
                                         val scrimHeight = bottomInset +
                                             (if (shouldShowNavigationBar) navPadding else 0.dp) +
@@ -1332,7 +1330,7 @@ class MainActivity : ComponentActivity() {
                                                 val progress = playerBottomSheetState.progress
                                                 alpha = if (showBottomInsetBlur) {
                                                     if (progress > 0f || (shouldShowNavigationBar && !floatingNav)) 0f else 1f
-                                                } else if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar) || floatingNav || frostedNavBar) {
+                                                } else if (progress > 0f || (miniPlayerTheme.transparentBottomInset && !shouldShowNavigationBar) || floatingNav || frostedNavBar) {
                                                     0f
                                                 } else {
                                                     1f
@@ -1377,7 +1375,7 @@ class MainActivity : ComponentActivity() {
                                         // Use graphicsLayer for background color changes
                                         .graphicsLayer {
                                             val progress = playerBottomSheetState.progress
-                                            alpha = if (progress > 0f || (useNewMiniPlayerDesign && !shouldShowNavigationBar)) 0f else 1f
+                                            alpha = if (progress > 0f || (miniPlayerTheme.transparentBottomInset && !shouldShowNavigationBar)) 0f else 1f
                                         }
                                         .background(baseBg)
                                 )

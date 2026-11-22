@@ -106,10 +106,7 @@ import com.music.vivi.constants.SwipeLyricsKey
 import com.music.vivi.constants.SwipeToRemoveSongKey
 import com.music.vivi.constants.SwipeToSongKey
 import com.music.vivi.constants.ThumbnailCornerRadiusKey
-import com.music.vivi.constants.UseAppleMiniPlayerKey
 import com.music.vivi.constants.MiniPlayerInRailKey
-import com.music.vivi.constants.UseNewMiniPlayerDesignKey
-import com.music.vivi.constants.UseNewPlayerDesignKey
 import com.music.vivi.constants.UseExpressiveAlbumDesignKey
 import com.music.vivi.constants.ExpressiveSongAlbumImageKey
 import com.music.vivi.ui.component.ThumbnailCornerRadiusModal
@@ -125,6 +122,10 @@ import com.music.vivi.ui.component.WavySlider
 import com.music.vivi.ui.theme.DefaultThemeColor
 import com.music.vivi.ui.theme.PlayerSliderColors
 import com.music.vivi.ui.utils.backToMain
+import com.music.vivi.ui.player.fullscreen.PlayerThemeRegistry
+import com.music.vivi.ui.player.fullscreen.rememberPlayerTheme
+import com.music.vivi.ui.player.mini.MiniPlayerThemeRegistry
+import com.music.vivi.ui.player.mini.rememberMiniPlayerTheme
 import com.music.vivi.utils.IconUtils
 import com.music.vivi.utils.rememberEnumPreference
 import com.music.vivi.utils.rememberPreference
@@ -189,14 +190,8 @@ fun AppearanceSettings(
     }
 
 
-    val (useNewPlayerDesign, onUseNewPlayerDesignChange) = rememberPreference(
-        UseNewPlayerDesignKey,
-        defaultValue = false
-    )
-    
-    val currentPlayerDesign = remember(useNewPlayerDesign) {
-        if (useNewPlayerDesign) PlayerDesignOption.NEW else PlayerDesignOption.CLASSIC
-    }
+    val (playerTheme, onPlayerThemeChange) = rememberPlayerTheme()
+    val useNewPlayerDesign = playerTheme.isNewDesign
     var showPlayerDesignDialog by rememberSaveable { mutableStateOf(false) }
     
     val (useExpressiveAlbumDesign, onUseExpressiveAlbumDesignChange) = rememberPreference(
@@ -207,21 +202,7 @@ fun AppearanceSettings(
         ExpressiveSongAlbumImageKey,
         defaultValue = false
     )
-    val (useNewMiniPlayerDesign, onUseNewMiniPlayerDesignChange) = rememberPreference(
-        UseNewMiniPlayerDesignKey,
-        defaultValue = true
-    )
-    val (useAppleMiniPlayer, onUseAppleMiniPlayerChange) = rememberPreference(
-        UseAppleMiniPlayerKey,
-        defaultValue = false
-    )
-    val currentMiniPlayerDesign = remember(useNewMiniPlayerDesign, useAppleMiniPlayer) {
-        when {
-            useAppleMiniPlayer -> MiniPlayerDesignOption.APPLE
-            useNewMiniPlayerDesign -> MiniPlayerDesignOption.NEW
-            else -> MiniPlayerDesignOption.CLASSIC
-        }
-    }
+    val (miniPlayerTheme, onMiniPlayerThemeChange) = rememberMiniPlayerTheme()
     var showMiniPlayerDesignDialog by rememberSaveable { mutableStateOf(false) }
     val (hidePlayerThumbnail, onHidePlayerThumbnailChange) = rememberPreference(
         HidePlayerThumbnailKey,
@@ -386,59 +367,28 @@ fun AppearanceSettings(
     if (showPlayerDesignDialog) {
         EnumDialog(
             onDismiss = { showPlayerDesignDialog = false },
-            onSelect = { option ->
-                when (option) {
-                    PlayerDesignOption.CLASSIC -> {
-                        onUseNewPlayerDesignChange(false)
-                    }
-                    PlayerDesignOption.NEW -> {
-                        onUseNewPlayerDesignChange(true)
-                    }
-                }
+            onSelect = { theme ->
+                onPlayerThemeChange(theme)
                 showPlayerDesignDialog = false
             },
             title = stringResource(R.string.player),
-            current = currentPlayerDesign,
-            values = PlayerDesignOption.values().toList(),
-            valueText = {
-                when (it) {
-                    PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
-                    PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
-                }
-            }
+            current = playerTheme,
+            values = PlayerThemeRegistry.themes,
+            valueText = { stringResource(it.nameRes) }
         )
     }
 
     if (showMiniPlayerDesignDialog) {
         EnumDialog(
             onDismiss = { showMiniPlayerDesignDialog = false },
-            onSelect = { option ->
-                when (option) {
-                    MiniPlayerDesignOption.CLASSIC -> {
-                        onUseAppleMiniPlayerChange(false)
-                        onUseNewMiniPlayerDesignChange(false)
-                    }
-                    MiniPlayerDesignOption.NEW -> {
-                        onUseAppleMiniPlayerChange(false)
-                        onUseNewMiniPlayerDesignChange(true)
-                    }
-                    MiniPlayerDesignOption.APPLE -> {
-                        onUseAppleMiniPlayerChange(true)
-                        onUseNewMiniPlayerDesignChange(false)
-                    }
-                }
+            onSelect = { theme ->
+                onMiniPlayerThemeChange(theme)
                 showMiniPlayerDesignDialog = false
             },
             title = stringResource(R.string.mini_player),
-            current = currentMiniPlayerDesign,
-            values = MiniPlayerDesignOption.values().toList(),
-            valueText = {
-                when (it) {
-                    MiniPlayerDesignOption.CLASSIC -> stringResource(R.string.classic_mini_player)
-                    MiniPlayerDesignOption.NEW -> stringResource(R.string.new_mini_player_design)
-                    MiniPlayerDesignOption.APPLE -> stringResource(R.string.apple_mini_player_design)
-                }
-            }
+            current = miniPlayerTheme,
+            values = MiniPlayerThemeRegistry.themes,
+            valueText = { stringResource(it.nameRes) }
         )
     }
 
@@ -1013,13 +963,7 @@ fun AppearanceSettings(
                         title = { Text(stringResource(R.string.mini_player)) },
                         searchKey = R.string.mini_player,
                         description = {
-                            Text(
-                                text = when (currentMiniPlayerDesign) {
-                                    MiniPlayerDesignOption.CLASSIC -> stringResource(R.string.classic_mini_player)
-                                    MiniPlayerDesignOption.NEW -> stringResource(R.string.new_mini_player_design)
-                                    MiniPlayerDesignOption.APPLE -> stringResource(R.string.apple_mini_player_design)
-                                }
-                            )
+                            Text(text = stringResource(miniPlayerTheme.nameRes))
                         },
                         onClick = { showMiniPlayerDesignDialog = true }
                     )
@@ -1136,12 +1080,7 @@ fun AppearanceSettings(
                     title = { Text(stringResource(R.string.player_design)) },
                     searchKey = R.string.player_design,
                     description = {
-                        Text(
-                            when (currentPlayerDesign) {
-                                PlayerDesignOption.CLASSIC -> stringResource(R.string.classic_player)
-                                PlayerDesignOption.NEW -> stringResource(R.string.new_player_design)
-                            }
-                        )
+                        Text(stringResource(playerTheme.nameRes))
                     },
                     onClick = { showPlayerDesignDialog = true }
                 ),
@@ -2019,18 +1958,6 @@ enum class LyricsPosition {
 enum class PlayerTextAlignment {
     SIDED,
     CENTER,
-}
-
-
-enum class PlayerDesignOption {
-    CLASSIC,
-    NEW
-}
-
-enum class MiniPlayerDesignOption {
-    CLASSIC,
-    NEW,
-    APPLE
 }
 
 private fun densityScaleLabelRes(scale: DensityScale): Int =
